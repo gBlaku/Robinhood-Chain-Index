@@ -1867,7 +1867,19 @@ def cmd_attribute(rpc, con, args):
               f"{meta_get(con, 'attribution_through_block')}", file=sys.stderr)
     done = con.execute(
         "SELECT COUNT(*) FROM token WHERE first_tx_from IS NOT NULL").fetchone()[0]
-    print(f"attribution complete: {done:,}/{seeded:,} tokens have a launcher "
+    # "complete" was printed unconditionally, including the run that left
+    # 48,450 tokens unresolved after transient fetch failures over 25 hours.
+    # A pass that silently skips 3% and calls itself complete is the same
+    # class of error as quoting a batch cap as a throughput measurement.
+    missing = con.execute(
+        "SELECT COUNT(*) FROM token WHERE first_tx_from IS NULL "
+        "AND first_tx IS NOT NULL").fetchone()[0]
+    if missing:
+        print(f"attribution INCOMPLETE: {missing:,} tokens still unresolved "
+              f"(transient fetch failures; re-run to retry them -- the pass "
+              f"only selects rows still missing a launcher)", file=sys.stderr)
+    print(f"attribution {'complete' if not missing else 'pass done'}: "
+          f"{done:,}/{seeded:,} tokens have a launcher "
           f"({time.time()-t0:.0f}s total)", file=sys.stderr)
 
 
