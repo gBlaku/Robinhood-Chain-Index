@@ -1852,7 +1852,32 @@ def cmd_attribute(rpc, con, args):
                 print(f"  ts {min(i+500,len(missing_ts)):,}/{len(missing_ts):,}",
                       file=sys.stderr)
 
-    cmd_creators(rpc, con, args)
+    # Retry until the unresolved count stops falling. A single pass leaves a
+    # tail of transient fetch failures -- 48,450 after a 25-hour run -- and
+    # each retry clears roughly 87% of what remains, because the pass only
+    # selects rows that still lack a launcher. Converging here rather than
+    # relying on someone noticing the tail and re-running by hand: an
+    # unattended nightly job has nobody to notice.
+    def _missing():
+        return con.execute(
+            "SELECT COUNT(*) FROM token WHERE first_tx_from IS NULL "
+            "AND first_tx IS NOT NULL AND first_block < ?",
+            (args.max_block,)).fetchone()[0]
+
+    prev = None
+    for attempt in range(1, 6):
+        cmd_creators(rpc, con, args)
+        left = _missing()
+        if left == 0:
+            break
+        if prev is not None and left >= prev:
+            print(f"retry {attempt}: {left:,} unresolved and no longer "
+                  f"falling, stopping", file=sys.stderr)
+            break
+        print(f"retry {attempt}: {left:,} still unresolved, retrying",
+              file=sys.stderr)
+        prev = left
+
     remaining = con.execute(
         "SELECT COUNT(*) FROM token WHERE first_tx_from IS NULL AND first_tx "
         "IS NOT NULL AND first_block < ?", (args.max_block,)).fetchone()[0]
