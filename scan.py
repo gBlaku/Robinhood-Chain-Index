@@ -592,9 +592,22 @@ def cmd_pass_a(rpc, con, args):
                            "response size", "large"))
             if not too_big:
                 stall += 1
+                # A single failure says nothing about size -- a rate limit or a
+                # dropped connection is noise, and narrowing on it was a death
+                # spiral. But the SAME chunk failing repeatedly does mean size:
+                # a timeout at 25,000 blocks is the query being too expensive
+                # to finish. Retrying it unchanged is the opposite spiral --
+                # 5,132 backoffs, 15 blk/s, an 18-hour nightly run.
+                # So: tolerate a few, then treat persistence as size.
+                if stall >= 3 and chunk > 1:
+                    chunk = max(1, chunk // 2)
+                    stall = 0
+                    print(f"  [persistent failure at this size -- narrowing "
+                          f"chunk to {chunk}]", file=sys.stderr)
+                    continue
                 if stall > 30:
                     raise
-                back = min(2 ** min(stall, 6), 60)
+                back = min(2 ** min(stall, 4), 16)
                 print(f"  [transient: {str(e)[:60]} -- retry {stall} in {back}s "
                       f"at chunk {chunk}]", file=sys.stderr)
                 time.sleep(back)
