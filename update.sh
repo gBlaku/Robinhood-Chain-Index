@@ -22,7 +22,11 @@ if [ -e "$LOCK" ] && kill -0 "$(cat $LOCK 2>/dev/null)" 2>/dev/null; then
   exit 0
 fi
 echo $$ > $LOCK
-trap 'rm -f $LOCK' EXIT INT TERM
+# Only clear the lock if it is still OURS. An unconditional `rm -f` lets a
+# process that is exiting delete the lock a newly started one just wrote,
+# which leaves two concurrent runs throttling each other -- the precise
+# situation this lock exists to prevent.
+trap '[ "$(cat $LOCK 2>/dev/null)" = "$$" ] && rm -f $LOCK' EXIT INT TERM
 
 # Retry across process death. Every stage resumes from its own cursor, so a
 # restart costs one chunk, not the run. A public endpoint drops connections
