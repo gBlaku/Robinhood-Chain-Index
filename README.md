@@ -78,8 +78,9 @@ again, moved up a layer, and it is easy to ship without noticing.
 It showed up here as a shape that doesn't occur in nature. The most prolific
 "launchers" in the index routed **100% through EntryPoint**, nothing else,
 ever. Real launchers spread across launchpads; only a bundler has that profile.
-Across the full chain, **41,621 tokens** were submitted by just **137**
-bundlers, the busiest carrying 5,095 on its own.
+Across the full chain, **144,556 tokens** were submitted by just **320**
+bundlers, the busiest carrying 17,929 on its own — more than any real
+launcher in the index.
 
 The actual account is the `sender` of the `UserOperationEvent` that EntryPoint
 emits per operation. Because a bundler batches several operations into one
@@ -123,6 +124,39 @@ all three reasons they diverge.
 
 **Being early didn't help.** The first token sits around $1M. The 136th, and a
 platform token from a month later, are both over $200M.
+
+### Five months in
+
+The index now runs from genesis to block 125,633,015 (2026-11-29). Keyed by
+launcher rather than by contract creator, the whole chain looks like this:
+
+**Launching peaked in September and has fallen 85% since.** New tokens per
+calendar month, from the mint log scan:
+
+| | Jul | Aug | Sep | Oct | Nov |
+|---|---:|---:|---:|---:|---:|
+| tokens | 696,729 | 675,260 | **778,279** | 274,158 | 117,210 |
+| distinct launchers | 184,177 | 171,745 | **350,494** | 112,267 | 46,356 |
+
+Monthly counts run through 2026-11-30, a day past the published cut;
+November's launcher count is missing the 119 of its tokens not yet attributed.
+The fall is gradual, window by window from mid-September on, not one drop
+at a scan boundary, so it is the chain and not the scanner. (1,358 tokens
+predate the public launch.)
+
+**Three quarters of tokens come from repeat launchers.** 816,928 accounts
+launched 2,538,853 tokens. 632,018 of those accounts launched exactly once,
+which is 77% of launchers but only 25% of tokens. At the other end, **151
+accounts launched 1,000+ tokens each, 508,237 between them — one token in
+five.** The busiest single account launched 17,644.
+
+**Launchpads come and go.** NOXA Fun, where CASHCAT launched, stopped issuing
+tokens on 2026-07-11 with 60,112. Pons Launch Factory stopped on 2026-08-12
+with 264,260. The largest launchpad today, an unlabelled contract at
+`0xe33e9e47…`, didn't exist until 2026-08-03 and has issued 406,342 — 16% of
+everything on the chain.
+
+`scan.py launchers` reproduces every number in this section from the database.
 
 ## How classification works
 
@@ -222,22 +256,25 @@ oversell what this can actually answer.
 
 | Layer | What you get | Coverage |
 |---|---|---|
-| Discovery | address and birth block, from the mint log scan | blocks 0 to 22,583,346 · **635,501 tokens** |
-| Attribution | who launched it (`launcher`) | blocks 0 to 22,583,346 · **635,501 tokens** — every discovered token |
+| Discovery | address and birth block, from the mint log scan | blocks 0 to 125,633,015 · **2,538,853 tokens** |
+| Attribution | who launched it (`launcher`) | blocks 0 to 125,633,015 · **2,538,853 tokens** — every discovered token |
 | Metadata | name, symbol, decimals, supply | blocks 0 to 8,999,990 · **125,972 tokens** |
+
+Block 125,633,015 is 2026-11-29 09:04 UTC. That is where the last complete
+`update` run stopped and where the published tables are cut.
 
 Attribution is complete across the discovered range: every token found by the
 log scan has the account that launched it. Metadata is the layer that lags,
 because `name`/`symbol` cost four `eth_call`s per token at a measured 1.4
-tokens/s — the remaining 509,529 would take over 100 hours against this
+tokens/s — the remaining 2,412,881 would take about 20 days against this
 endpoint, so they ship without names rather than not at all.
 
 That is why there are two published tables. `all_tokens.csv.gz` is the enriched
-one and is limited by metadata; `launchers_full.csv.gz` carries all 635,501
+one and is limited by metadata; `launchers_full.csv.gz` carries all 2,538,853
 attributed rows and is the actual result.
 
 **Outside that prefix, `launcher` goes to the chain instead of giving up.** The
-chain head is past block 52,000,000, so a batch index is behind by construction
+chain head is past block 128,000,000, so a batch index is behind by construction
 and most tokens anyone would actually look up are outside it. A token's mint
 transaction is usually already on record from the log scan, which leaves a
 single `eth_getTransactionByHash` — measured at 0.13s. When even that is
@@ -278,7 +315,8 @@ actually live.
 ```
 scan.py                        the pipeline, one file, subcommand dispatch
 config/known_addresses.json    classification anchors and their evidence
-data/launchers_full.csv.gz     all 635,501 tokens with their launcher
+launchers_full.csv.gz          all 2,538,853 tokens with their launcher
+                               (release asset, see below)
 data/all_tokens.csv.gz         125,972 of those enriched with name and symbol
 data/first_2000_tokens.csv     the enriched table's opening, browsable on GitHub
 data/independent.csv           earliest independent launches, enriched
@@ -288,11 +326,14 @@ tests/                         decoding, sanitisation, live attribution and
 ```
 
 Both tables ship gzipped because GitHub will not preview anything over about
-5MB; raw they are 111MB and 64MB. `first_2000_tokens.csv` is the enriched
-table's head, truncated so you can read it in the web UI.
+5MB; raw they are 460MB and 67MB. Gzipped, `launchers_full.csv.gz` is still
+122MB, over GitHub's 100MB per-file limit, so it is attached to the latest
+[release](https://github.com/gBlaku/Robinhood-Chain-Index/releases) instead of
+committed. `first_2000_tokens.csv` is the enriched table's head, truncated so
+you can read it in the web UI.
 
 `launchers_full.csv.gz` carries `launcher` and `deployer_tx_from` as separate
-columns. They differ on 41,621 rows, and every one of those is an ERC-4337
+columns. They differ on 144,556 rows, and every one of those is an ERC-4337
 deployment where the transaction sender was a bundler rather than the person —
 so the correction is auditable from the CSV without running anything.
 

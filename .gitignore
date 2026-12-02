@@ -15,3 +15,5 @@ data/launchers_full.csv
 
 # local endpoint credentials, never committed
 .env
+# over GitHub's 100MB file limit; published as a release asset instead
+data/launchers_full.csv.gz
